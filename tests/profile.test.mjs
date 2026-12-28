@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadProfile, validateProfile } from '../src/profile.mjs';
-import { probe } from '../src/probes.mjs';
+import { probe, requester } from '../src/probes.mjs';
 import { configuration } from '../src/monitor.mjs';
 import { initialState, observe, publicStatus } from '../src/status-state.mjs';
 const profile={id:'sample',components:[{id:'worker',name:'Worker'},{id:'queue',name:'Queue'}],outageComponents:['worker'],targetVariables:{worker:'STATUS_WORKER_URL'},probe:async()=>({worker:'operational',queue:'unknown'})};
@@ -38,4 +38,24 @@ test('profiles can request only configured targets and cannot leak extra observa
  const custom={...profile,probe:async({request})=>request('foreign',{accept:'text/html',maximumBytes:10})};
  await assert.rejects(probe({profile:custom,targets:{worker:'https://example.com/'}}),/Invalid profile probe/);
  assert.throws(()=>observe(initialState(profile),{worker:'operational',queue:'operational',secret:'value'},1000,profile),/observation/);
+});
+
+test('a profile can withhold the Access service token from a public target', async () => {
+  const sent = {};
+  const request = requester(
+    {
+      targets: { closed: 'https://closed.example/', open: 'https://open.example/' },
+      accessCredentials: { clientId: 'synthetic-id', clientSecret: 'synthetic-secret' },
+      timeoutMs: 1000,
+    },
+    async (url, { headers }) => {
+      sent[url] = headers;
+      return new Response('{}', { headers: { 'content-type': 'application/json' } });
+    },
+  );
+  const options = { accept: 'application/json', maximumBytes: 100 };
+  await request('closed', options);
+  await request('open', { ...options, access: false });
+  assert.equal(sent['https://closed.example/']['cf-access-client-secret'], 'synthetic-secret');
+  assert.deepEqual(Object.keys(sent['https://open.example/']).sort(), ['accept', 'cache-control']);
 });
