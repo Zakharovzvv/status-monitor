@@ -20,12 +20,13 @@ async function boundedText(response, maximumBytes) {
   return Buffer.concat(chunks).toString("utf8");
 }
 export function requester(config, fetcher) {
-  return async (target, { accept, maximumBytes }) => {
+  return async (target, { accept, maximumBytes, access = true }) => {
     if (!Object.hasOwn(config.targets, target) || !["application/json", "text/html"].includes(accept)
         || !Number.isSafeInteger(maximumBytes) || maximumBytes < 1 || maximumBytes > 262144)
       throw new Error("Invalid profile probe request");
     const headers = { accept, "cache-control": "no-cache" };
-    if (config.accessCredentials) {
+    // A public target does not need the service token, so its profile can withhold it.
+    if (config.accessCredentials && access) {
       headers["cf-access-client-id"] = config.accessCredentials.clientId;
       headers["cf-access-client-secret"] = config.accessCredentials.clientSecret;
     }

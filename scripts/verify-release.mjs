@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { resolve, sep } from 'node:path';
-export const repository = 'NikVZakharov/status-monitor';
+export const repository = 'Zakharovzvv/status-monitor';
 export async function verifyRelease(root) {
   const manifest = JSON.parse(await readFile(resolve(root, 'release.json'), 'utf8'));
   const version = (await readFile(resolve(root, 'VERSION'), 'utf8')).trim();
